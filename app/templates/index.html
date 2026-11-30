@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #23251d; background: #f6f2e7; }
+    form { margin: 0; }
+    input, textarea, button { font: inherit; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #c9c4b5; border-radius: 6px; background: #fff; }
+    textarea { min-height: 96px; }
+    button { margin-top: 8px; padding: 8px 14px; border: 0; border-radius: 6px; background: #1d4aff; color: #fff; cursor: pointer; }
+    button.secondary { background: #f54e00; }
+    button.link { background: none; color: #23251d; text-decoration: underline; padding: 0; }
+    .note { background: #fff; border: 1px solid #e0dbcc; border-radius: 8px; padding: 14px; margin-top: 12px; }
+    .summary { margin-top: 8px; padding: 8px 10px; background: #fff4ec; border-radius: 6px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  </style>
+  <!-- posthog-js: pageviews, autocapture and session replay for the live app -->
+  <script src="https://us-assets.i.posthog.com/static/array.full.js"></script>
+</head>
+<body
+  data-posthog-token="{{ posthog_token }}"
+  data-posthog-host="{{ posthog_host }}"
+  data-user-id="{{ user_id or '' }}"
+  data-company-id="{{ company_id or '' }}">
+  <header>
+    <h1>Notes Demo</h1>
+    {% if user_id %}
+      <form method="post" action="/logout">
+        <span>{{ user_id }}</span>
+        <button class="link" type="submit">Log out</button>
+      </form>
+    {% endif %}
+  </header>
+
+  {% if not user_id %}
+    <form method="post" action="/login">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required placeholder="ada@example.com">
+      <button type="submit">Sign in</button>
+    </form>
+  {% else %}
+    <form method="post" action="/notes">
+      <label for="text">New note</label>
+      <textarea id="text" name="text" required></textarea>
+      <button type="submit">Save note</button>
+    </form>
+
+    {% for note in notes %}
+      <div class="note">
+        <div>{{ note.text }}</div>
+        {% if note.summary %}
+          <div class="summary">{{ note.summary }}</div>
+        {% else %}
+          <form method="post" action="/notes/{{ loop.index0 }}/summarize">
+            <button class="secondary" type="submit">Summarize note</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <script>
+    const config = document.body.dataset;
+
+    posthog.init(config.posthogToken, {
+      api_host: config.posthogHost,
+      person_profiles: "identified_only",
+    });
+
+    // Identify once per user, not on every page load: each identify() call
+    // sends a "Set person properties" event, which clutters the person's timeline.
+    if (config.userId && posthog.get_distinct_id() !== config.userId) {
+      // Same distinct_id as the server-side events and the $ai_generation calls
+      posthog.identify(config.userId, { email: config.userId });
+      posthog.group("company", config.companyId);
+    }
+  </script>
+</body>
+</html>
